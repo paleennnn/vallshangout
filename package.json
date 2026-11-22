@@ -10,6 +10,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:db": "bash supabase/tests/run.sh",
     "vapid": "web-push generate-vapid-keys",
     "ocr:assets": "node scripts/ocr-assets.mjs"
   },
