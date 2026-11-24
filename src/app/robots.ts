@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           '/hangouts',
           '/lab/',
           '/admin',
+          '/akun',
           '/~offline',
           '/serwist/',
         ],

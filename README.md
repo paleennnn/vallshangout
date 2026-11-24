@@ -17,6 +17,8 @@ Web Push), dan semuanya berjalan di tier gratis.
   tersimpan di perangkat dan jalan offline tanpa Supabase.
 - **Notifikasi push**: tagihan baru, tagihan final, dan transfer menunggu konfirmasi. Pengguna juga bisa
   menerima pengumuman dari admin, dengan saklar sendiri.
+- **Akun** (`/akun`): ubah nama tampilan (ikut berubah di semua room), hubungkan email supaya akun anonim tidak
+  hilang saat ganti HP atau data browser terhapus, dan masuk kembali dengan kode dari email.
 - **Halaman admin** (`/admin/push`): kirim siaran notifikasi ke semua pelanggan atau yang lama tidak aktif.
 
 ## Jalankan lokal
@@ -54,6 +56,16 @@ Fitur room (`/new`, `/h/<kode>`) menampilkan pesan "Supabase belum dikonfigurasi
 4. (Disarankan) Authentication > Attack Protection > aktifkan **CAPTCHA (Turnstile)**, lalu isi
    `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Tanpa CAPTCHA, siapa pun bisa membuat akun anonim sebanyak-banyaknya.
 5. Project Settings > API > salin URL, publishable (atau anon) key, dan secret key ke `.env.local`.
+6. **Masuk dengan email** (halaman `/akun`) memakai kode angka, bukan tautan. Di Authentication > Providers,
+   pastikan **Email** aktif. Lalu di Authentication > Emails > Templates, ubah template **Change Email Address**
+   dan **Magic Link** agar menampilkan kodenya, misalnya:
+
+   ```html
+   <p>Kode kamu: <strong>{{ .Token }}</strong></p>
+   ```
+
+   Tanpa `{{ .Token }}`, email yang terkirim hanya berisi tautan dan kolom kode di aplikasi tidak bisa dipakai.
+   SMTP bawaan Supabase dibatasi beberapa email per jam; untuk pengguna lebih banyak, pasang SMTP sendiri.
 
 > Project Supabase gratis di-pause setelah sekitar seminggu tanpa aktivitas. Siapkan ping terjadwal
 > atau buka aplikasinya berkala. Kalkulator tetap jalan karena tidak memakai database.
@@ -149,7 +161,9 @@ Sans (self-host di `public/fonts`, lisensi SIL OFL). Token ada di `src/app/globa
 - `/calculator`: patungan mandiri tanpa database, dengan scan struk.
 - `/h/<kode>` (room): kehadiran, peserta, undi tempat, dan kartu **Patungan**. Tempat terpilih tersimpan di
   hangout (`place_label`, `place_meta`) dan mengisi service dan pajak saat membuat tagihan.
-- `/hangouts`: daftar hangout milikmu, buat baru, dan gabung dengan kode.
+- `/hangouts`: daftar hangout milikmu, buat baru, dan gabung dengan kode. Akun anonim yang sudah punya hangout
+  melihat ajakan untuk mengamankan akunnya (bisa ditutup, muncul lagi setelah 14 hari).
+- `/akun`: nama tampilan, hubungkan email, masuk dengan email, dan keluar (tidak diindeks). Ikon akun ada di header.
 - `/lab/ocr`: halaman uji OCR (tidak diindeks) untuk melihat teks mentah, baris, dan hasil parse sebuah foto.
 - `/admin/push`: siaran notifikasi (tidak diindeks, butuh `ADMIN_PASSWORD`).
 - Responsif: halaman sudah dicek tanpa overflow horizontal di lebar 320, 360, dan 390px. Kolom isian
@@ -160,16 +174,17 @@ Sans (self-host di `public/fonts`, lisensi SIL OFL). Token ada di `src/app/globa
 ```
 src/app/
   page.tsx, calculator/, spin/, places/, new/, hangouts/, h/[code]/   halaman
-  lab/ocr/, admin/push/                    halaman uji OCR dan admin (tidak diindeks)
+  lab/ocr/, admin/push/, akun/             halaman uji OCR, admin, dan akun (tidak diindeks)
   sw.ts, serwist/[path]/route.ts           service worker (precache + Web Push)
   manifest.ts, ~offline/                   manifest dan halaman fallback offline
   api/push/send/                           notifikasi otomatis (server)
   api/admin/                               login, audiens, siaran, dan pesan uji (server)
-src/components/   SupabaseProvider (login anonim lazy), Room, PushToggle, room/, calculator/, admin/, lab/
+src/components/   SupabaseProvider (login anonim lazy), Room, PushToggle, room/, calculator/, admin/, account/, lab/
 src/lib/engine/   split.ts, settle.ts, spin.ts (+ tes): logika uang, tanpa dependensi
 src/lib/room/     lapisan data room: tagihan, menu, tanda pesanan, finalisasi, transfer
 src/lib/ocr/      parser struk, pra-olah foto, adaptor Tesseract
 src/lib/admin/    sesi admin, validasi, helper API; src/lib/push/ pengirim Web Push
+src/lib/auth/     nama tampilan, hubungkan email, masuk dengan kode (galat Auth dalam bahasa Indonesia)
 scripts/          ocr-assets.mjs
 supabase/migrations/   0001 sampai 0007
 supabase/tests/        shim.sql, run.sh, dan skenario SQL

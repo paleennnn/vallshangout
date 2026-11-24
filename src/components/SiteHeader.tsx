@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { UserRound } from 'lucide-react';
 import { NAV_ITEMS, activeIndex } from './nav-items';
 
 /**
@@ -29,21 +30,31 @@ export function SiteHeader() {
             priority
           />
         </Link>
-        <nav aria-label="Navigasi situs" className="hidden items-center gap-1 text-sm font-semibold md:flex">
-          {NAV_ITEMS.filter((item) => item.href !== '/').map((item) => {
-            const active = NAV_ITEMS.indexOf(item) === current;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={`rounded-control px-3 py-2 hover:bg-sand ${active ? 'bg-sand' : ''}`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="flex items-center gap-1">
+          <nav aria-label="Navigasi situs" className="hidden items-center gap-1 text-sm font-semibold md:flex">
+            {NAV_ITEMS.filter((item) => item.href !== '/').map((item) => {
+              const active = NAV_ITEMS.indexOf(item) === current;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-control px-3 py-2 hover:bg-sand ${active ? 'bg-sand' : ''}`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <Link
+            href="/akun"
+            aria-label="Akun"
+            aria-current={pathname === '/akun' ? 'page' : undefined}
+            className={`grid h-10 w-10 place-items-center rounded-control hover:bg-sand ${pathname === '/akun' ? 'bg-sand' : ''}`}
+          >
+            <UserRound size={20} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </header>
   );

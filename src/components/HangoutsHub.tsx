@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ShieldAlert, X } from 'lucide-react';
 import { JoinByCode } from '@/components/JoinByCode';
 import { NewHangoutForm } from '@/components/NewHangoutForm';
 import { useSupabase } from '@/components/SupabaseProvider';
@@ -16,6 +16,19 @@ const STATUS: Record<Hangout['status'], string> = {
   done: 'Selesai',
 };
 
+const NUDGE_KEY = 'vh:nudge-account:v1';
+const NUDGE_SNOOZE_MS = 14 * 24 * 3600_000;
+
+/** Disembunyikan sementara setelah ditutup (14 hari); penyimpanan yang tidak tersedia dianggap belum ditutup. */
+function nudgeSnoozed(): boolean {
+  try {
+    const at = Number(localStorage.getItem(NUDGE_KEY));
+    return Number.isFinite(at) && at > 0 && Date.now() - at < NUDGE_SNOOZE_MS;
+  } catch {
+    return false;
+  }
+}
+
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -24,6 +37,8 @@ export function HangoutsHub() {
   const { supabase, session, restored } = useSupabase();
   const [items, setItems] = useState<Hangout[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [snoozed, setSnoozed] = useState(true); // true dulu agar tidak berkedip sebelum localStorage dibaca
+  useEffect(() => setSnoozed(nudgeSnoozed()), []);
 
   useEffect(() => {
     if (!restored) return;
@@ -63,6 +78,38 @@ export function HangoutsHub() {
     </>
   );
 
+  // Akun anonim yang sudah punya hangout: ajak menghubungkan email agar tidak hilang saat ganti HP
+  const nudge =
+    session?.user.is_anonymous && items && items.length > 0 && !snoozed ? (
+      <div role="note" className="flex items-start gap-3 rounded-card border border-warning bg-warning-bg p-4 text-sm text-warning">
+        <ShieldAlert size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <p>
+            <strong>Hangout kamu tersimpan di browser ini saja.</strong> Hubungkan email supaya tidak hilang kalau ganti HP atau
+            data browser terhapus.
+          </p>
+          <Link href="/akun" className="inline-flex h-11 items-center rounded-control bg-brand px-4 font-semibold text-ink hover:bg-brand-hover">
+            Amankan akun
+          </Link>
+        </div>
+        <button
+          type="button"
+          aria-label="Tutup pengingat"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-control hover:bg-sand"
+          onClick={() => {
+            try {
+              localStorage.setItem(NUDGE_KEY, String(Date.now()));
+            } catch {
+              /* penyimpanan tidak tersedia: tetap tutup untuk sesi ini */
+            }
+            setSnoozed(true);
+          }}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    ) : null;
+
   const list = (
     <section className={card} aria-live="polite">
       <h2 className="font-semibold">Hangout kamu</h2>
@@ -93,5 +140,19 @@ export function HangoutsHub() {
     </section>
   );
 
-  return <div className="space-y-5">{items && items.length > 0 ? <>{list}{actions}</> : <>{actions}{list}</>}</div>;
+  const accountLink = (
+    <p className="text-center text-sm">
+      <Link href="/akun" className="inline-flex min-h-11 items-center px-3 text-muted underline-offset-2 hover:underline">
+        Kelola akun dan nama tampilan
+      </Link>
+    </p>
+  );
+
+  return (
+    <div className="space-y-5">
+      {nudge}
+      {items && items.length > 0 ? <>{list}{actions}</> : <>{actions}{list}</>}
+      {accountLink}
+    </div>
+  );
 }
