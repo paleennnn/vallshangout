@@ -7,6 +7,7 @@ import {
   SplitError,
   computeBillShares,
   computeCharges,
+  distributeProportional,
   formatIDR,
   type Bill,
   type BillShare,
@@ -33,6 +34,59 @@ const MAX_PORTIONS = 4;
 type Result =
   | { ok: true; shares: BillShare[]; grandTotal: number; subtotal: number; transfers: Transfer[] }
   | { ok: false; message: string };
+
+/**
+ * Bagi diskon secara merata ke peserta yang ikut memesan.
+ * Jika bagian diskon melebihi tagihan seseorang (sebelum diskon), potong di batas tagihannya
+ * lalu sisa diskon dibagi rata ke peserta lain agar tidak ada tagihan negatif.
+ */
+function splitDiscountEqually(shares: BillShare[], totalDiscount: number): BillShare[] {
+  if (totalDiscount === 0 || shares.length === 0) return shares;
+
+  const caps = shares.map((s) => Math.max(0, s.subtotal + s.serviceAmount + s.taxAmount + s.roundingAmount));
+  const totalCap = caps.reduce((a, b) => a + b, 0);
+
+  let discounts: number[];
+  if (totalCap < totalDiscount) {
+    discounts = distributeProportional(totalDiscount, shares.map(() => 1));
+  } else {
+    discounts = new Array<number>(shares.length).fill(0);
+    let active = shares.map((_, i) => i);
+    let remaining = totalDiscount;
+
+    while (remaining > 0 && active.length > 0) {
+      const parts = distributeProportional(remaining, active.map(() => 1));
+      const nextActive: number[] = [];
+      let saturatedSum = 0;
+
+      for (let k = 0; k < active.length; k++) {
+        const idx = active[k];
+        if (parts[k] >= caps[idx]) {
+          discounts[idx] = caps[idx];
+          saturatedSum += caps[idx];
+        } else {
+          nextActive.push(idx);
+        }
+      }
+
+      if (nextActive.length === active.length) {
+        for (let k = 0; k < active.length; k++) {
+          discounts[active[k]] = parts[k];
+        }
+        break;
+      }
+
+      remaining -= saturatedSum;
+      active = nextActive;
+    }
+  }
+
+  return shares.map((s, i) => ({
+    ...s,
+    discountAmount: discounts[i],
+    total: s.subtotal + s.serviceAmount + s.taxAmount - discounts[i] + s.roundingAmount,
+  }));
+}
 
 /** Nilai kalkulator yang ikut dari sebuah tempat tersimpan. */
 function placePatch(place: Place): Partial<CalcState> {
@@ -195,7 +249,10 @@ export function Calculator() {
         discountAmount: state.discount,
         roundingAmount: state.rounding,
       };
-      const { shares, grandTotal, subtotal: sub } = computeBillShares(bill);
+      const computed = computeBillShares(bill);
+      const shares = splitDiscountEqually(computed.shares, state.discount);
+      const grandTotal = computed.grandTotal;
+      const sub = computed.subtotal;
       const balances = balancesFromBills(
         [{ paidBy: state.paidBy, grandTotal, shares }],
         state.people.map((p) => p.id),
