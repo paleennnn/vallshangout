@@ -97,7 +97,7 @@ describe('<Calculator /> scan struk', () => {
     render(<Calculator />);
     scan();
     await screen.findByText('Cek ulang hasil scan dengan struk');
-    expect(plain(screen.getByRole('status').textContent)).toMatch(/Cocok: hitungan Rp 30.500/);
+    expect(plain((await screen.findByRole('status')).textContent)).toMatch(/Cocok: hitungan Rp 30.500/);
     fireEvent.click(screen.getByRole('button', { name: 'Simpan ke tagihan' }));
     await waitFor(() => expect(screen.queryByText('Cek ulang hasil scan dengan struk')).toBeNull());
 
